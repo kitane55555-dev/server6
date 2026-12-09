@@ -1,4 +1,3 @@
-
 package edu.platform.enrollment.service;
 
 import edu.platform.enrollment.dto.CourseOffer;
@@ -115,6 +114,10 @@ class EnrollmentServiceTest {
 
         WebClient catalogClient = WebClient.builder()
                 .exchangeFunction(exchangeFunction)
+                .defaultHeader(
+                        HttpHeaders.AUTHORIZATION,
+                        "Bearer test-token"
+                )
                 .build();
 
         EnrollmentService service = new EnrollmentService(
@@ -122,7 +125,13 @@ class EnrollmentServiceTest {
                 catalogClient
         );
 
-        StepVerifier.create(service.getCourseVariant(16L))
+        StepVerifier.create(
+                        service.getCourseVariant(
+                                16L,
+                                "Bearer test-token",
+                                "1.0"
+                        )
+                )
                 .expectErrorMatches(error -> {
                     if (status == HttpStatus.NOT_FOUND) {
                         return error instanceof ResponseStatusException exception

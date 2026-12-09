@@ -1,4 +1,3 @@
-
 package edu.platform.enrollment;
 
 import edu.platform.enrollment.controller.EnrollmentController;
@@ -38,6 +37,8 @@ class EnrollmentControllerTest {
 
         client.get()
                 .uri("/api/enrollment-offers?courseId=3")
+                .header("API-Version", "1.0")
+                .header("Authorization", "Bearer test-token")
                 .accept(MediaType.APPLICATION_JSON)
                 .exchange()
                 .expectStatus().isOk()
@@ -64,6 +65,8 @@ class EnrollmentControllerTest {
 
         client.get()
                 .uri("/api/enrollment-offers?courseId=99999")
+                .header("API-Version", "1.0")
+                .header("Authorization", "Bearer test-token")
                 .exchange()
                 .expectStatus().isNotFound();
     }
@@ -83,6 +86,8 @@ class EnrollmentControllerTest {
 
         client.get()
                 .uri("/api/enrollment-offers?courseId=3")
+                .header("API-Version", "1.0")
+                .header("Authorization", "Bearer test-token")
                 .exchange()
                 .expectStatus().isEqualTo(503);
     }
@@ -109,7 +114,10 @@ class EnrollmentControllerTest {
         }
 
         @Override
-        public Mono<CourseOffer> getEnrollmentOffer(Long courseId) {
+        public Mono<CourseOffer> getEnrollmentOffer(
+                Long courseId,
+                String authorizationHeader,
+                String apiVersion) {
             return result;
         }
     }
