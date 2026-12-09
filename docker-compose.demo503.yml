@@ -1,0 +1,5 @@
+
+services:
+  catalog:
+    environment:
+      CATALOG_DEMO503_ENABLED: "true"

@@ -1,0 +1,23 @@
+groups:
+
+  - name: service-errors
+
+    rules:
+
+      - alert: HighErrorRate
+
+        expr: |
+          (
+            sum(rate(enrollment_requests_total{result="error"}[5m]))
+            /
+            sum(rate(enrollment_requests_total[5m]))
+          ) > 0.20
+
+        for: 1m
+
+        labels:
+          severity: warning
+
+        annotations:
+          summary: "Высокий процент ошибок Enrollment"
+          description: "Более 20% запросов Enrollment завершились ошибкой за последние 5 минут."

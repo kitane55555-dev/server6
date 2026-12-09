@@ -1,0 +1,29 @@
+﻿# Java / Maven
+**/target/
+*.class
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local / temporary files
+*.tmp
+*.bak
+
+# Docker temporary overrides/backups
+docker-compose.yml.bak
+docker-compose.point15-backup.yml
+docker-compose.point16-stop2-backup.yml
+docker-compose.point16-stop3-backup.yml
+docker-compose.point9-backup.yml
+docker-compose.yml.point9-broken
+
+# Local evidence generated during experiments

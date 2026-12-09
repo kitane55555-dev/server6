@@ -1,0 +1,26 @@
+plugins {
+id 'java'
+id 'application'
+}
+
+group = 'edu.platform'
+version = '1.0.0'
+
+repositories {
+mavenLocal()
+mavenCentral()
+}
+
+dependencies {
+implementation 'edu.platform:price-library:1.0.0'
+}
+
+application {
+mainClass = 'edu.platform.demo.Main'
+}
+
+java {
+toolchain {
+languageVersion = JavaLanguageVersion.of(25)
+}
+}

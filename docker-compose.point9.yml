@@ -1,0 +1,5 @@
+﻿services:
+  review-consumer:
+    environment:
+      REVIEW_CONSUMER_POINT9_DELAY_MS: "60000"
+      REVIEW_CONSUMER_POINT9_INBOX_ENABLED: "false"

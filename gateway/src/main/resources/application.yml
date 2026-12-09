@@ -1,0 +1,53 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: gateway
+
+  cloud:
+    discovery:
+      enabled: false
+
+    gateway:
+      server:
+        webflux:
+          routes:
+
+            - id: platform
+              uri: http://platform:8080
+              predicates:
+                - Path=/api/users/**,/api/auth/**,/api/courses/**,/api/reviews/**
+
+            - id: catalog
+              uri: http://catalog:8081
+              predicates:
+                - Path=/api/catalog/**
+
+            - id: enrollment
+              uri: http://enrollment:8082
+              predicates:
+                - Path=/api/enrollments/**,/api/enrollment-variants/**,/api/enrollment-offers/**
+
+            - id: review-consumer
+              uri: http://review-consumer:8083
+              predicates:
+                - Path=/api/review-consumer/**
+
+            - id: payment
+              uri: http://payment:8084
+              predicates:
+                - Path=/api/payments/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+  endpoint:
+    gateway:
+      access: unrestricted
+
+  health:
+    show-details: always

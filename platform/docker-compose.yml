@@ -1,0 +1,56 @@
+services:
+
+  postgres:
+    image: postgres:18
+    container_name: platform-postgres
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - platform-postgres-data:/var/lib/postgresql
+
+  catalog:
+    build:
+      context: ./catalog
+    container_name: catalog
+    depends_on:
+      - postgres
+    environment:
+      SERVER_PORT: 8081
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/platform?sslMode=DISABLE
+      SPRING_R2DBC_USERNAME: postgres
+      SPRING_R2DBC_PASSWORD: postgres
+    ports:
+      - "8081:8081"
+
+  enrollment:
+    build:
+      context: ./enrollment
+    container_name: enrollment
+    depends_on:
+      - catalog
+    environment:
+      SERVER_PORT: 8082
+      CATALOG_BASE_URL: http://catalog:8081
+    ports:
+      - "8082:8082"
+
+  platform:
+    build:
+      context: ./platform
+    container_name: platform
+    depends_on:
+      - postgres
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/platform
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "8080:8080"
+
+volumes:
+  platform-postgres-data:

@@ -1,0 +1,237 @@
+services:
+  gateway:
+    build:
+      context: ./gateway
+    container_name: gateway
+    ports:
+      - "8085:8085"
+    depends_on:
+      - platform
+      - catalog
+      - enrollment
+      - review-consumer
+      - payment
+
+  postgres:
+    image: postgres:18
+    container_name: platform-postgres
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - platform-postgres-data:/var/lib/postgresql
+
+  enrollment-postgres:
+    image: postgres:18
+    container_name: enrollment-postgres
+    environment:
+      POSTGRES_DB: enrollment
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - enrollment-postgres-data:/var/lib/postgresql
+
+  review-consumer-postgres:
+    image: postgres:18
+    container_name: review-consumer-postgres
+    environment:
+      POSTGRES_DB: review_consumer
+      POSTGRES_USER: review_consumer
+      POSTGRES_PASSWORD: review-consumer123
+    ports:
+      - "5435:5432"
+    volumes:
+      - review-consumer-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U review_consumer -d review_consumer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+
+  payment-postgres:
+    image: postgres:18
+    container_name: payment-postgres
+    environment:
+      POSTGRES_DB: payment
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5436:5432"
+    volumes:
+      - payment-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payment"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - catalog
+      - enrollment
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    volumes:
+      - ./prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+
+  catalog:
+    build:
+      context: ./catalog
+    container_name: catalog
+    stop_grace_period: 30s
+    depends_on:
+      - postgres
+      - zipkin
+    environment:
+      SERVER_PORT: 8081
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: enrollment
+      SPRING_RABBITMQ_PASSWORD: enrollment123
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/platform?sslMode=DISABLE
+      SPRING_R2DBC_USERNAME: postgres
+      SPRING_R2DBC_PASSWORD: postgres
+      CATALOG_DEMO503_ENABLED: "false"
+      CATALOG_DEMO_VARIANT503_ENABLED: "false"
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: 1.0
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    ports:
+      - "8081:8081"
+
+
+  payment:
+    build:
+      context: ./payment
+    container_name: payment
+    depends_on:
+      payment-postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8084
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: enrollment
+      SPRING_RABBITMQ_PASSWORD: enrollment123
+      SPRING_R2DBC_URL: r2dbc:postgresql://payment-postgres:5432/payment?sslMode=DISABLE
+      SPRING_R2DBC_USERNAME: postgres
+      SPRING_R2DBC_PASSWORD: postgres
+    ports:
+      - "8084:8084"
+  enrollment:
+    build:
+      context: ./enrollment
+    container_name: enrollment
+    stop_grace_period: 30s
+    depends_on:
+      - catalog
+      - zipkin
+      - platform
+      - enrollment-postgres
+      - rabbitmq
+    environment:
+      SERVER_PORT: 8082
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: enrollment
+      SPRING_RABBITMQ_PASSWORD: enrollment123
+      CATALOG_BASE_URL: http://catalog:8081
+      PLATFORM_BASE_URL: http://platform:8080
+      SPRING_R2DBC_URL: r2dbc:postgresql://enrollment-postgres:5432/enrollment?sslMode=DISABLE
+      SPRING_R2DBC_USERNAME: postgres
+      SPRING_R2DBC_PASSWORD: postgres
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: 1.0
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    ports:
+      - "8082:8082"
+
+  enrollment-relay:
+    build:
+      context: ./enrollment
+    depends_on:
+      - enrollment-postgres
+      - rabbitmq
+    environment:
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: enrollment
+      SPRING_RABBITMQ_PASSWORD: enrollment123
+      SPRING_R2DBC_URL: r2dbc:postgresql://enrollment-postgres:5432/enrollment?sslMode=DISABLE
+      SPRING_R2DBC_USERNAME: postgres
+      SPRING_R2DBC_PASSWORD: postgres
+      OUTBOX_RELAY_ENABLED: "true"
+      OUTBOX_RELAY_POLL_INTERVAL_MS: 1000
+      OUTBOX_RELAY_TEST_DELAY_MS: 0
+      OUTBOX_RELAY_TEST_DELAY_AFTER_ACK_MS: 0
+
+  review-consumer:
+    build:
+      context: ./review-consumer
+    container_name: review-consumer
+    depends_on:
+      review-consumer-postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://review-consumer-postgres:5432/review_consumer
+      SPRING_DATASOURCE_USERNAME: review_consumer
+      SPRING_DATASOURCE_PASSWORD: review-consumer123
+      REVIEW_CONSUMER_POINT9_DELAY_MS: "0"
+      REVIEW_CONSUMER_POINT9_INBOX_ENABLED: "true"
+    ports:
+      - "8083:8083"
+
+  platform:
+    build:
+      context: ./platform
+    container_name: platform
+    depends_on:
+      - postgres
+      - rabbitmq
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/platform
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "8080:8080"
+
+volumes:
+  platform-postgres-data:
+  enrollment-postgres-data:
+  review-consumer-postgres-data:
+  payment-postgres-data:
+
+
+
+
+
+
+
+

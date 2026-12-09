@@ -1,0 +1,33 @@
+LAB 6 — Пункт 1. Commit-before-ACK / Inbox
+
+ЭКСПЕРИМЕНТ БЕЗ INBOX
+eventId=922f7568-632a-482a-81b4-89a5192113d3
+reviewId=46579
+
+Результат:
+- REVIEW COMMITTED WITHOUT INBOX
+- consumer остановлен после COMMIT и до ACK
+- после запуска сообщение доставлено повторно
+- received_reviews для review_id=46579: 2 записи
+
+ЭКСПЕРИМЕНТ С INBOX
+eventId=c89aa9ff-ebb8-4f2f-b344-ee616fe16ad3
+reviewId=39249
+
+Результат:
+- INBOX + REVIEW TRANSACTION COMMITTED
+- consumer остановлен после COMMIT и до ACK
+- после запуска сообщение доставлено повторно
+- inbox для review-consumer: 1 запись
+- received_reviews для review_id=39249: 1 запись
+
+ВЫВОД:
+Без Inbox повторная доставка приводит к повторному сохранению.
+С Inbox повторная доставка обнаруживается по eventId и повторное сохранение не выполняется.
+
+КОД:
+EnrollmentEventListener.java SHA256:
+E30D6A0CCF3322EEEC7E6E1EF0414AA56565BEAE8F422F324B4C325E8CF3EFBF
+
+ReviewInboxService.java SHA256:
+F96F862D14F19E16826AEB13B9440CE39E212AF3ACEF77247AF1D4D8D435FBAB

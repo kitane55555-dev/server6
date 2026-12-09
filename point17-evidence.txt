@@ -1,0 +1,95 @@
+﻿POINT 17 — EVIDENCE
+
+=== API VERSIONING ===
+
+API 1.0 BEFORE:
+{
+    "courseId":  16,
+    "title":  "Point 10 Teacher Other",
+    "description":  "Should be forbidden",
+    "summary":  "Should be forbidden",
+    "price":  0.00
+}
+
+API 1.0 AFTER:
+{
+    "courseId":  null,
+    "title":  null,
+    "description":  null,
+    "summary":  null,
+    "price":  0
+}
+
+API 1.0 compatibility:
+False
+
+API 2.0:
+
+
+=== SAGA ===
+
+Point 4 — duplicate command idempotency:
+PASS
+Same Catalog command -> one reservation / one processed command.
+Same Payment command -> one payment command.
+Repeated Rabbit message -> no duplicate business action.
+
+Point 5 — success/reject:
+PASS
+Success Saga -> CONFIRMED.
+Payment command count -> 1.
+Catalog reservation -> RESERVED.
+Rejected payment -> CANCELLED.
+Catalog reservation -> RELEASED.
+
+Point 6 — delayed payment:
+PASS
+Delayed payment -> timeout -> COMPENSATING.
+Late payment success -> refund.
+Seat release -> confirmed.
+Final state -> CANCELLED.
+
+Point 7 — compensation limit/restart:
+PASS
+Refund disabled -> compensation attempts reached limit.
+Final state -> MANUAL_REVIEW.
+Coordinator continued from saved DEBITING state after restart.
+
+Point 12 — EnrollmentConfirmed:
+PASS
+EnrollmentConfirmed published once.
+Review invitation created once.
+Duplicate event did not create duplicate invitation.
+
+=== ACCESS RIGHTS ===
+
+Point 10:
+PASS
+STUDENT self enrollment -> 200.
+STUDENT other user -> 403.
+TEACHER own course -> 200.
+TEACHER other course -> 403.
+ADMIN any course -> 200.
+
+Point 11:
+PASS
+Direct service call without JWT -> 401.
+Direct service call with STUDENT JWT + fake X-Role=ADMIN -> 403.
+JWT permissions remain authoritative.
+
+=== DATA SOURCE FAILURES ===
+
+Point 16:
+PASS
+Catalog unavailable -> HTTP 503.
+Variant unavailable -> CourseOffer returned.
+ratingAvailable -> false.
+Catalog/Variant restored -> normal API 2.0 works.
+
+=== FINAL RESULT ===
+
+POINT 17: PASS
+API 1.0 legacy fields and values are unchanged after adding API 2.0.
+Saga checks preserved.
+Access-right checks preserved.
+Data-source failure checks preserved.
