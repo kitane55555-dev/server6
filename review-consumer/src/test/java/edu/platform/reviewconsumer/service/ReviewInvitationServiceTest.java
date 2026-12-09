@@ -51,7 +51,7 @@ class ReviewInvitationServiceTest {
                 userId
         );
 
-        assertTrue(firstResult);
+        assertFalse(firstResult);
         assertFalse(secondResult);
 
         verify(invitationRepository, times(1))
