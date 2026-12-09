@@ -1,29 +1,32 @@
 package edu.platform.platform.lessons.service;
 
 import edu.platform.platform.catalog.Course;
-import edu.platform.platform.catalog.CourseService;
+import edu.platform.platform.catalog.CourseRepository;
 import edu.platform.platform.lessons.Lesson;
 import edu.platform.platform.lessons.LessonAccessDeniedException;
 import edu.platform.platform.lessons.LessonNotFoundException;
 import edu.platform.platform.lessons.LessonVersionConflictException;
+import edu.platform.platform.lessons.dto.CourseWithLessonsResponse;
 import edu.platform.platform.lessons.dto.LessonRequest;
+import edu.platform.platform.lessons.dto.LessonResponse;
 import edu.platform.platform.lessons.repository.LessonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class LessonService {
 
     private final LessonRepository lessonRepository;
-    private final CourseService courseService;
+    private final CourseRepository courseRepository;
 
     public LessonService(
             LessonRepository lessonRepository,
-            CourseService courseService) {
+            CourseRepository courseRepository) {
         this.lessonRepository = lessonRepository;
-        this.courseService = courseService;
+        this.courseRepository = courseRepository;
     }
 
     @Transactional
@@ -47,6 +50,51 @@ public class LessonService {
     public List<Lesson> getLessonsByCourse(Long courseId) {
         getCourseOrThrow(courseId);
         return lessonRepository.findByCourseId(courseId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CourseWithLessonsResponse> getAllCoursesWithLessonsNPlusOne() {
+
+        List<Course> courses = courseRepository.findAll();
+        List<CourseWithLessonsResponse> result = new ArrayList<>();
+
+        for (Course course : courses) {
+
+            List<Lesson> courseLessons =
+                    lessonRepository.findByCourseId(course.getId());
+
+            CourseWithLessonsResponse response =
+                    new CourseWithLessonsResponse();
+
+            response.setId(course.getId());
+            response.setTitle(course.getTitle());
+
+            String description = course.getSummary();
+
+            if (description == null || description.isBlank()) {
+                description = course.getDescription();
+            }
+
+            response.setDescription(description);
+            response.setSummary(description);
+            response.setTeacherId(course.getTeacherId());
+
+            response.setLessons(
+                    courseLessons.stream()
+                            .map(lesson -> new LessonResponse(
+                                    lesson.getId(),
+                                    lesson.getCourseId(),
+                                    lesson.getTitle(),
+                                    lesson.getContent(),
+                                    lesson.getVersion()
+                            ))
+                            .toList()
+            );
+
+            result.add(response);
+        }
+
+        return result;
     }
 
     @Transactional
@@ -82,11 +130,9 @@ public class LessonService {
     }
 
     private Course getCourseOrThrow(Long courseId) {
-        try {
-            return courseService.getCourseById(courseId);
-        } catch (RuntimeException exception) {
-            throw new LessonNotFoundException("Course not found");
-        }
+        return courseRepository.findById(courseId)
+                .orElseThrow(() ->
+                        new LessonNotFoundException("Course not found"));
     }
 
     private void checkCourseAccess(

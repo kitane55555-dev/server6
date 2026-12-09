@@ -1,12 +1,10 @@
-
 package edu.platform.platform.catalog.controller;
 
 import edu.platform.platform.catalog.Course;
 import edu.platform.platform.catalog.CourseService;
 import edu.platform.platform.catalog.dto.CourseRequest;
 import edu.platform.platform.catalog.dto.CourseResponse;
-import edu.platform.platform.catalog.dto.CourseWithLessonsResponse;
-import edu.platform.platform.users.User;
+import edu.platform.platform.users.service.UserInfo;
 import edu.platform.platform.users.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -38,15 +36,15 @@ public class CourseController {
             @Valid @RequestBody CourseRequest request,
             Authentication authentication) {
 
-        User currentUser = userService.findByEmail(authentication.getName());
+        UserInfo currentUser = userService.findUserInfoByEmail(authentication.getName());
 
         Course course = new Course();
         course.setTitle(request.getTitle());
         course.setDescription(request.getDescription());
         course.setSummary(request.getSummary());
 
-        if ("TEACHER".equals(currentUser.getRole())) {
-            course.setTeacherId(currentUser.getId());
+        if ("TEACHER".equals(currentUser.role())) {
+            course.setTeacherId(currentUser.id());
         } else {
             course.setTeacherId(request.getTeacherId());
         }
@@ -64,12 +62,6 @@ public class CourseController {
                 .toList();
     }
 
-    @GetMapping("/with-lessons")
-    @PreAuthorize("hasAnyRole('STUDENT','TEACHER','ADMIN')")
-    public List<CourseWithLessonsResponse> getAllCoursesWithLessons() {
-        return courseService.getAllCoursesWithLessonsNPlusOne();
-    }
-
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
     public CourseResponse updateCourse(
@@ -77,12 +69,12 @@ public class CourseController {
             @Valid @RequestBody CourseRequest request,
             Authentication authentication) {
 
-        User currentUser = userService.findByEmail(authentication.getName());
+        UserInfo currentUser = userService.findUserInfoByEmail(authentication.getName());
 
         Course existingCourse = courseService.getCourseById(id);
 
-        if ("TEACHER".equals(currentUser.getRole())
-                && !currentUser.getId().equals(existingCourse.getTeacherId())) {
+        if ("TEACHER".equals(currentUser.role())
+                && !currentUser.id().equals(existingCourse.getTeacherId())) {
             throw new AccessDeniedException(
                     "Teachers can modify only their own courses"
             );

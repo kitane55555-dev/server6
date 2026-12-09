@@ -1,6 +1,4 @@
-package edu.platform.platform.catalog.dto;
-
-import edu.platform.platform.lessons.dto.LessonResponse;
+package edu.platform.platform.lessons.dto;
 
 import java.util.List;
 

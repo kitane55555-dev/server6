@@ -1,7 +1,7 @@
-
 package edu.platform.platform.lessons.controller;
 
 import edu.platform.platform.lessons.Lesson;
+import edu.platform.platform.lessons.dto.CourseWithLessonsResponse;
 import edu.platform.platform.lessons.dto.LessonRequest;
 import edu.platform.platform.lessons.service.LessonService;
 import edu.platform.platform.users.service.UserInfo;
@@ -9,13 +9,14 @@ import edu.platform.platform.users.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/lessons")
+@RequestMapping("/api")
 public class LessonController {
 
     private final LessonService lessonService;
@@ -28,7 +29,7 @@ public class LessonController {
         this.userService = userService;
     }
 
-    @GetMapping("/course/{courseId}")
+    @GetMapping("/lessons/course/{courseId}")
     public ResponseEntity<List<Lesson>> getLessonsByCourse(
             @PathVariable Long courseId) {
 
@@ -37,7 +38,13 @@ public class LessonController {
         );
     }
 
-    @PostMapping
+    @GetMapping("/courses/with-lessons")
+    @PreAuthorize("hasAnyRole('STUDENT','TEACHER','ADMIN')")
+    public List<CourseWithLessonsResponse> getAllCoursesWithLessons() {
+        return lessonService.getAllCoursesWithLessonsNPlusOne();
+    }
+
+    @PostMapping("/lessons")
     public ResponseEntity<Lesson> createLesson(
             @Valid @RequestBody LessonRequest request,
             Authentication authentication) {
@@ -56,7 +63,7 @@ public class LessonController {
                 .body(lesson);
     }
 
-    @PutMapping("/{lessonId}")
+    @PutMapping("/lessons/{lessonId}")
     public ResponseEntity<Lesson> updateLesson(
             @PathVariable Long lessonId,
             @Valid @RequestBody LessonRequest request,

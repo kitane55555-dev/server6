@@ -1,29 +1,18 @@
-
 package edu.platform.platform.catalog;
 
-import edu.platform.platform.catalog.dto.CourseWithLessonsResponse;
-import edu.platform.platform.lessons.Lesson;
-import edu.platform.platform.lessons.dto.LessonResponse;
-import edu.platform.platform.lessons.repository.LessonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class CourseService {
 
     private final CourseRepository courseRepository;
-    private final LessonRepository lessonRepository;
 
-    public CourseService(
-            CourseRepository courseRepository,
-            LessonRepository lessonRepository) {
-
+    public CourseService(CourseRepository courseRepository) {
         this.courseRepository = courseRepository;
-        this.lessonRepository = lessonRepository;
     }
 
     @Transactional
@@ -59,53 +48,6 @@ public class CourseService {
         course.setSummary(description);
 
         return courseRepository.save(course);
-    }
-
-    // Временная реализация: N+1 запросов
-    @Transactional(readOnly = true)
-    public List<CourseWithLessonsResponse> getAllCoursesWithLessonsNPlusOne() {
-
-        List<Course> courses = courseRepository.findAll();
-
-        List<CourseWithLessonsResponse> result = new ArrayList<>();
-
-        for (Course course : courses) {
-
-            List<Lesson> courseLessons =
-                    lessonRepository.findByCourseId(course.getId());
-
-            CourseWithLessonsResponse response =
-                    new CourseWithLessonsResponse();
-
-            response.setId(course.getId());
-            response.setTitle(course.getTitle());
-
-            String description = course.getSummary();
-
-            if (description == null || description.isBlank()) {
-                description = course.getDescription();
-            }
-
-            response.setDescription(description);
-            response.setSummary(description);
-            response.setTeacherId(course.getTeacherId());
-
-            response.setLessons(
-                    courseLessons.stream()
-                            .map(lesson -> new LessonResponse(
-                                    lesson.getId(),
-                                    lesson.getCourseId(),
-                                    lesson.getTitle(),
-                                    lesson.getContent(),
-                                    lesson.getVersion()
-                            ))
-                            .toList()
-            );
-
-            result.add(response);
-        }
-
-        return result;
     }
 
     private void synchronizeDescriptionAndSummary(Course course) {
