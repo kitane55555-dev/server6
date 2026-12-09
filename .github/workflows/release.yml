@@ -10,6 +10,21 @@ jobs:
   release:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: platform
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: 1234
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d platform"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -17,7 +32,7 @@ jobs:
       - name: Set version
         run: |
           VERSION="1.0.${{ github.run_number }}"
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Release version: $VERSION"
 
       - name: Setup Java
@@ -26,6 +41,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+
+      - name: Set Maven version
+        run: |
+          for service in catalog enrollment gateway payment platform review-consumer; do
+            mvn -B versions:set \
+              -DnewVersion="$VERSION" \
+              -DgenerateBackupPoms=false \
+              -f "$service/pom.xml"
+          done
 
       - name: Build and test catalog
         run: mvn -B clean verify
@@ -51,8 +75,14 @@ jobs:
         run: mvn -B clean verify
         working-directory: review-consumer
 
+      - name: Verify release artifact
+        run: |
+          test -f "platform/target/platform-$VERSION.jar"
+          sha256sum "platform/target/platform-$VERSION.jar"
+
       - name: Release version
         run: |
           echo "Release completed successfully"
           echo "Version: $VERSION"
           echo "Run number: ${{ github.run_number }}"
+          echo "Artifact: platform/target/platform-$VERSION.jar"
